@@ -264,7 +264,10 @@ Format the portfile lines that you add or change like the lines in other ports:
 - Put each helper keyword on its own line and indent its values beneath it. For example, put `PATCHES` on its own line,
   followed by one patch file per line.
 - Indent with four spaces, not tabs.
-- Use `${PORT}` instead of the literal port name in paths, such as `"${CURRENT_PACKAGES_DIR}/share/${PORT}"`.
+- Use `${PORT}` in paths that vcpkg names after the port, such as `"${CURRENT_PACKAGES_DIR}/share/${PORT}"`, so they
+  follow the port if it's renamed. Write the literal name in paths that upstream chooses, such as directories in the
+  source tree or the [`CONFIG_PATH`](#fix-up-cmake-config-packages-from-their-exact-install-location) where upstream
+  installs its CMake config files, because renaming the port doesn't change them.
 - Name new local variables in lowercase, as described in [Naming variables](cmake-guidelines.md#naming-variables).
 
 Don't reformat lines that you don't otherwise change. For more information, see
