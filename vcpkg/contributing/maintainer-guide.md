@@ -68,17 +68,6 @@ applies, the port is delisted.
 
 [!INCLUDE [registry-or-overlay](../../includes/registry-or-overlay.md)]
 
-### Restrict `"supports"` only for real incompatibilities
-
-Exclude a configuration in [`"supports"`](../reference/vcpkg-json.md#supports) only with evidence, such as a build or
-configure error or an upstream statement, that the port can't work there for anyone, not just in one environment or CI
-image. Don't copy a dependency's `"supports"` expression or upstream's list of tested platforms. vcpkg already reports
-when a dependency doesn't support a triplet, and an overlay port or another version of that dependency might support it.
-
-Prefer excluding known-incompatible configurations over listing allowed ones, because unknown platforms stay supported.
-Ports that install prebuilt binaries list exactly the platforms that the binaries support. Remove exclusions that a new
-version fixes.
-
 ### <a name="packaged-projects-should-be-stable-and-actively-maintained"></a> Packaged components should be stable and actively maintained
 
 Components packaged in the curated registry must be in active maintenance. Ports for inactive components may be delisted.
@@ -123,13 +112,6 @@ the wait times for Continuous Integration (CI) results.
 
 Limiting PRs to a single port may not be possible in some cases. For example, when changing a port requires downstream
 consumers to be updated or patched.
-
-### Declare prerequisite pull requests instead of copying them
-
-Base each PR on the current `master` branch, without commits from your other PR branches. When your change requires an
-update to another port that an open PR already provides, write "Depends on #N" in your PR's description instead of
-copying that change into your PR. When no open PR provides the update, include it in your PR. After the prerequisite PR
-merges, merge `master` into your branch and remove workarounds, such as patches, that the prerequisite made unnecessary.
 
 ### Demonstrate the problem a fix solves
 
@@ -257,30 +239,6 @@ version. Tools ports need to be added to your port's `"dependencies"`, like so:
 Ideally, portfiles should be short, simple, and as declarative as possible.
 Remove any boiler plate comments introduced by the `create` command before submitting a PR.
 
-### Follow the portfile layout conventions
-
-Format the portfile lines that you add or change like the lines in other ports:
-
-- Put each helper keyword on its own line and indent its values beneath it. For example, put `PATCHES` on its own line,
-  followed by one patch file per line.
-- Indent with four spaces, not tabs.
-- Use `${PORT}` in paths that vcpkg names after the port, such as `"${CURRENT_PACKAGES_DIR}/share/${PORT}"`, so they
-  follow the port if it's renamed. Write the literal name in paths that upstream chooses, such as directories in the
-  source tree or the [`CONFIG_PATH`](#fix-up-cmake-config-packages-from-their-exact-install-location) where upstream
-  installs its CMake config files, because renaming the port doesn't change them.
-- Name new local variables in lowercase, as described in [Naming variables](cmake-guidelines.md#naming-variables).
-
-Don't reformat lines that you don't otherwise change. For more information, see
-[Avoid unrelated cosmetic changes](#avoid-trivial-changes-in-untouched-files).
-
-### Quote variable expansions in arguments
-
-Quote every argument that contains a variable expansion, such as `"${SOURCE_PATH}"` or `"-DFOO=${BAR}"`. Quote the
-whole option, not only its value: in `-DFOO="${BAR}"`, the quotes become part of the value. Leave a variable that passes
-a list of arguments unquoted, such as `${FEATURE_OPTIONS}`. An unquoted expansion splits on semicolons and disappears
-when it's empty. In `if()`, compare quoted values, as in `if("${VCPKG_TARGET_ARCHITECTURE}" STREQUAL "x64")`, because
-`if()` dereferences unquoted names. For the complete quoting rules, see the [CMake style guide](cmake-guidelines.md).
-
 ### Use lowercase for hexadecimal digits strings
 
 Many of the features in vcpkg rely on comparing strings of hexadecimal digits. Some examples include, but are not limited to, SHA512 hashes, Git commit IDs, and tree object hashes.
@@ -336,18 +294,6 @@ Examples:
 
 - [`brotli`](https://github.com/microsoft/vcpkg/blob/4f0a640e4c5b74166b759a862d7527c930eff32e/ports/brotli/install.patch) creates the `unofficial-brotli` package, producing target `unofficial::brotli::brotli`.
 
-### Fix up CMake config packages from their exact install location
-
-When the build installs a CMake config package, call
-[`vcpkg_cmake_config_fixup()`](../maintainers/functions/vcpkg_cmake_config_fixup.md). Set `PACKAGE_NAME` to the
-package name that users pass to `find_package()`, and set `CONFIG_PATH` to the exact directory where upstream installs
-the config files, matching its letter case. The function moves the config, version, and targets files together and
-merges the debug and release configurations.
-
-Don't move config files before the call or force release-only builds to make the call succeed. If the build installs a
-targets file without a config file, fix the install instead, because a targets file alone isn't a package. Letter case
-matters on case-sensitive file systems, such as on Linux, even when the Windows build succeeds.
-
 ### Declare a license that covers all installed content
 
 Set the [`"license"`](../reference/vcpkg-json.md#license) field of a new port to a valid SPDX expression that matches
@@ -357,7 +303,8 @@ including vendored or derived code, downloaded third-party content, and installe
 [`"license"`](../reference/vcpkg-json.md#feature-license).
 
 Use `null` only for nonstandard variants of known licenses, custom restrictions, or licensing that you can't identify
-confidently, and explain the situation in the `copyright` file. Don't guess an identifier.
+confidently, and explain the situation in the `copyright` file. Don't pick an identifier whose license text differs
+from upstream's.
 
 ### Install copyright file
 
@@ -386,7 +333,7 @@ https://github.com/GPUOpen-LibrariesAndSDKs/display-library/blob/master/Public-D
 ### Make the usage text work as printed
 
 Users copy the usage text that vcpkg prints into their projects, so it must work verbatim. A minimal consumer that uses
-exactly the printed lines must configure, compile, and link in Release and Debug, on dynamic and static triplets,
+exactly the printed lines must configure, compile, and link in built configurations on supported triplets,
 without extra definitions or include paths. The usage text must name only packages, targets, and paths that the port
 installs for the enabled features on every supported triplet. It must name only targets that users link directly, not
 internal helper targets. For more information, see [Usage documentation](../maintainers/handling-usage-files.md).
@@ -437,7 +384,8 @@ and the core must build without any features, on every triplet that the port's a
 PR CI runs [`vcpkg x-test-features`](../commands/test-features.md) for the modified ports. When a feature can't work on
 some platforms, give it a [feature-level `"supports"`](../reference/vcpkg-json.md#feature-supports) instead of
 restricting the whole port. Build components without which the core can't build, link, or do its basic task
-unconditionally, instead of making them features.
+unconditionally, instead of making them features. This is the feature counterpart of
+[Ports must install simultaneously](#ports-must-install-simultaneously).
 
 ### A feature may engage preview or beta functionality
 
@@ -867,14 +815,6 @@ When making changes to a library, strive to minimize the final diff. This means 
 Don't add patches if the port is outdated and updating the port to a newer released version would solve the same issue. vcpkg prefers updating ports over patching outdated versions.
 
 This helps to keep the size of the vcpkg repository down as well as improves the likelihood that the patch will apply to future code versions.
-
-### Remove patches only after verifying the upstream fix
-
-When you update a port, remove a patch only after you verify that the new upstream version fixes the problem on every
-triplet and code path that the patch covered. Passing CI isn't proof when CI doesn't exercise that path. Explain each
-removal in the PR, for example with a link to the upstream fix, and delete the patch file from the port. Remove patches
-whose changes the new version already contains. Keep patches that disable warnings-as-errors even when the build passes
-without them, because newer compilers can add warnings that users can't fix.
 
 ### Do not implement features in patches
 
